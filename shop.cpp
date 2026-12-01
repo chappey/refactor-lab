@@ -87,7 +87,7 @@ public:
   }
 
   // Processes an order: computes all amounts, prints the invoice and
-  // returns the grand total.
+  // returns the grandtotal total.
   double processOrder(Order &o) {
     double total = 0;
     double weight = 0;
@@ -144,7 +144,7 @@ public:
 
     double subtotal = total - customer_discount - coupon_discount;
     double ship = calcShip(o.country, weight, o.is_express, o.coupon_code, o.customer_type, subtotal);
-    double grand = subtotal + tax + ship;
+    double grandtotal = subtotal + tax + ship;
 
     // ---- print the invoice ----
     cout << fixed << setprecision(2);
@@ -176,10 +176,10 @@ public:
     cout << left << setw(30) << "Tax:" << right << setw(10) << tax << endl;
     cout << left << setw(30) << "Shipping:" << right << setw(10) << ship
          << endl;
-    cout << left << setw(30) << "TOTAL:" << right << setw(10) << grand << endl;
+    cout << left << setw(30) << "TOTAL:" << right << setw(10) << grandtotal << endl;
     cout << "========================================" << endl;
 
-    return grand;
+    return grandtotal;
   }
 };
 
