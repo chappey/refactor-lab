@@ -19,11 +19,13 @@ using namespace std;
 // ----------------------------------------------------------------------
 struct Item {
   string name;
-  string cat;   // "BOOK", "FOOD", "ELEC", "CLOTH"
+  string category;   // "BOOK", "FOOD", "ELEC", "CLOTH"
   double price; // price of ONE unit
   int quantity;
   double weight; // weight in kg of ONE unit
 };
+
+// enum class CustomerType {REGULAR, PREMIUM, VIP};
 
 class Order {
 public:
@@ -45,7 +47,7 @@ public:
   void addItem(string n, string cat, double p, int q, double w) {
     Item it;
     it.name = n;
-    it.cat = cat;
+    it.category = cat;
     it.price = p;
     it.quantity = q;
     it.weight = w;
@@ -90,8 +92,8 @@ public:
     double total = 0;
     double weight = 0;
     for (size_t i = 0; i < o.items.size(); i++) {
-      total = total + lineTotal(o.items[i]);
-      weight = weight + lineWeight(o.items[i]);
+      total += lineTotal(o.items[i]);
+      weight += lineWeight(o.items[i]);
     }
 
     // customer discount
@@ -99,6 +101,7 @@ public:
     if (o.customer_type == 0) {
       discount = 0;
     } else if (o.customer_type == 1) {
+      // 
       discount = total * 0.05;
       if (total > 200)
         discount = discount + total * 0.02;
@@ -128,15 +131,15 @@ public:
         tax_rate = 0.20;
       else
         tax_rate = 0.0;
-      if (o.items[i].cat == "FOOD")
+      if (o.items[i].category == "FOOD")
         tax_rate = 0;
-      else if (o.items[i].cat == "BOOK")
+      else if (o.items[i].category == "BOOK")
         tax_rate = tax_rate / 2;
       double line = lineTotal(o.items[i]);
       double share = 0;
       if (total > 0)
         share = (discount + coupon_discount) * line / total;
-      tax = tax + (line - share) * tax_rate;
+      tax += (line - share) * tax_rate;
     }
 
     double subtotal = total - discount - coupon_discount;
