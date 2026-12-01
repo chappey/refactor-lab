@@ -3,7 +3,7 @@
 //  Software Engineering - Lab: Refactoring
 //
 //  Compile (any C++17 compiler), for example:
-//      g++ -std=coupon_discount++17 -Wall -Wextra -o shop shop.cpp
+//      g++ -std=c++17 -Wall -Wextra -o shop shop.cpp
 //  Run:
 //      ./shop            (Windows: shop.exe)
 // ======================================================================
@@ -96,22 +96,22 @@ public:
       weight += lineWeight(o.items[i]);
     }
 
-    // customer discount
-    double discount = 0;
+    // customer customer_discount
+    double customer_discount = 0;
     if (o.customer_type == 0) {
-      discount = 0;
+      customer_discount = 0;
     } else if (o.customer_type == 1) {
       // 
-      discount = total * 0.05;
+      customer_discount = total * 0.05;
       if (total > 200)
-        discount = discount + total * 0.02;
+        customer_discount = customer_discount + total * 0.02;
     } else if (o.customer_type == 2) {
-      discount = total * 0.10;
+      customer_discount = total * 0.10;
       if (total > 200)
-        discount = discount + total * 0.05;
+        customer_discount = customer_discount + total * 0.05;
     }
 
-    // coupon_code discount
+    // coupon_code customer_discount
     double coupon_discount = 0;
     if (o.coupon_code == "SAVE10" && total >= 50) {
       coupon_discount = 10;
@@ -138,11 +138,11 @@ public:
       double line = lineTotal(o.items[i]);
       double share = 0;
       if (total > 0)
-        share = (discount + coupon_discount) * line / total;
+        share = (customer_discount + coupon_discount) * line / total;
       tax += (line - share) * tax_rate;
     }
 
-    double subtotal = total - discount - coupon_discount;
+    double subtotal = total - customer_discount - coupon_discount;
     double ship = calcShip(o.country, weight, o.is_express, o.coupon_code, o.customer_type, subtotal);
     double grand = subtotal + tax + ship;
 
@@ -165,9 +165,9 @@ public:
     }
     cout << "----------------------------------------" << endl;
     cout << left << setw(30) << "Subtotal:" << right << setw(10) << total << endl;
-    if (discount > 0) {
-      cout << left << setw(30) << "Customer discount:" << right << setw(10)
-           << -discount << endl;
+    if (customer_discount > 0) {
+      cout << left << setw(30) << "Customer customer_discount:" << right << setw(10)
+           << -customer_discount << endl;
     }
     if (coupon_discount > 0) {
       cout << left << setw(30) << "coupon_code (" + o.coupon_code + "):" << right
@@ -202,11 +202,11 @@ static vector<Order> buildScenarios() {
   b.addItem("Coffee Beans", "FOOD", 12.75, 3, 0.5);
   v.push_back(b);
 
-  Order coupon_discount("Carol", 2, "UK", true, "SAVE20");
-  coupon_discount.addItem("Winter Jacket", "CLOTH", 120.00, 2, 1.2);
-  coupon_discount.addItem("Novel", "BOOK", 15.00, 4, 0.4);
-  coupon_discount.addItem("Chocolate", "FOOD", 4.50, 10, 0.1);
-  v.push_back(coupon_discount);
+  Order c("Carol", 2, "UK", true, "SAVE20");
+  c.addItem("Winter Jacket", "CLOTH", 120.00, 2, 1.2);
+  c.addItem("Novel", "BOOK", 15.00, 4, 0.4);
+  c.addItem("Chocolate", "FOOD", 4.50, 10, 0.1);
+  v.push_back(c);
 
   Order d("Dave", 0, "MX", true, "");
   d.addItem("Monitor", "ELEC", 249.00, 3, 6.5);
