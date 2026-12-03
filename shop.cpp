@@ -97,26 +97,23 @@ public:
                   string coupon_code, int customer_type,
                   double discounted_subtotal) {
     double shipping_cost;
-    if (coupon_code == "FREESHIP" || customer_type == 2 ||
-        (!is_express &&
-         discounted_subtotal >= FREE_SHIPPING_THRESHOLD)) {
-      shipping_cost = 0;
-    } else {
-      if (country == "US")
-        shipping_cost = US_BASE_SHIPPING;
-      else if (country == "CA")
-        shipping_cost = CA_BASE_SHIPPING;
-      else if (country == "UK")
-        shipping_cost = UK_BASE_SHIPPING;
-      else
-        shipping_cost = DEFAULT_BASE_SHIPPING;
-      if (total_weight > HEAVY_WEIGHT_LIMIT_KG)
-        shipping_cost =
-            shipping_cost + (total_weight - HEAVY_WEIGHT_LIMIT_KG) *
-                                EXTRA_WEIGHT_RATE_PER_KG;
-      if (is_express)
-        shipping_cost = shipping_cost * EXPRESS_SHIPPING_MULTIPLIER;
+    if (coupon_code == "FREESHIP" || customer_type == 2 || (!is_express && discounted_subtotal >= FREE_SHIPPING_THRESHOLD)) {
+      return 0.0;
     }
+    // Shipping if statements seem to be as simple and readable as possible.
+    if (country == "US")
+      shipping_cost = US_BASE_SHIPPING;
+    else if (country == "CA")
+      shipping_cost = CA_BASE_SHIPPING;
+    else if (country == "UK")
+      shipping_cost = UK_BASE_SHIPPING;
+    else
+      shipping_cost = DEFAULT_BASE_SHIPPING;
+    
+    if (total_weight > HEAVY_WEIGHT_LIMIT_KG)
+      shipping_cost = shipping_cost + (total_weight - HEAVY_WEIGHT_LIMIT_KG) * EXTRA_WEIGHT_RATE_PER_KG;
+    if (is_express)
+      shipping_cost = shipping_cost * EXPRESS_SHIPPING_MULTIPLIER;
     return shipping_cost;
   }
 
