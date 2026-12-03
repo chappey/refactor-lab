@@ -221,15 +221,26 @@ public:
     printSeparator('=');
   }
 
+  double calculate_subtotal(Order &order) {
+    double subtotal = 0;
+    for (size_t i = 0; i < order.items.size(); i++) {
+      subtotal += lineTotal(order.items[i]);
+    }
+    return subtotal;
+  }
+
+  double calculate_total_weight(Order &order) {
+    double total_weight = 0;
+    for (size_t i = 0; i < order.items.size(); i++) {
+      total_weight += lineWeight(order.items[i]);
+    }
+    return total_weight;
+  }
   // Processes an order: computes all amounts, prints the invoice and
   // returns the grand total.
   double processOrder(Order &order) {
-    double subtotal = 0;
-    double total_weight = 0;
-    for (size_t i = 0; i < order.items.size(); i++) {
-      subtotal += lineTotal(order.items[i]);
-      total_weight += lineWeight(order.items[i]);
-    }
+    double subtotal = calculate_subtotal(order);
+    double total_weight = calculate_total_weight(order);
 
     double customer_discount = calcCustomerDiscount(order, subtotal);
     double coupon_discount = calcCouponDiscount(order, subtotal);
