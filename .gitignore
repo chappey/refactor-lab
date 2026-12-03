@@ -1,2 +1,6 @@
 shop
 shop.exe
+*.o
+*.out
+.~lock.*#
+~$*
