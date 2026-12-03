@@ -92,15 +92,9 @@ public:
     return item.unit_weight * item.quantity;
   }
 
-  // Shipping cost of an order.
-  double calcShip(string country, double total_weight, bool is_express,
-                  string coupon_code, int customer_type,
-                  double discounted_subtotal) {
+  double countryShippingTax(string country)
+  {
     double shipping_cost;
-    if (coupon_code == "FREESHIP" || customer_type == 2 || (!is_express && discounted_subtotal >= FREE_SHIPPING_THRESHOLD)) {
-      return 0.0;
-    }
-    // Shipping if statements seem to be as simple and readable as possible.
     if (country == "US")
       shipping_cost = US_BASE_SHIPPING;
     else if (country == "CA")
@@ -109,6 +103,16 @@ public:
       shipping_cost = UK_BASE_SHIPPING;
     else
       shipping_cost = DEFAULT_BASE_SHIPPING;
+    return shipping_cost;
+  }
+
+  // Shipping cost of an order.
+  double calcShip(string country, double total_weight, bool is_express, string coupon_code, int customer_type, double discounted_subtotal) {
+    double shipping_cost = countryShippingTax(country);
+    if (coupon_code == "FREESHIP" || customer_type == 2 || (!is_express && discounted_subtotal >= FREE_SHIPPING_THRESHOLD)) {
+      return 0.0;
+    }
+
     
     if (total_weight > HEAVY_WEIGHT_LIMIT_KG)
       shipping_cost = shipping_cost + (total_weight - HEAVY_WEIGHT_LIMIT_KG) * EXTRA_WEIGHT_RATE_PER_KG;
