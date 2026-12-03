@@ -15,43 +15,69 @@
 using namespace std;
 
 // ----------------------------------------------------------------------
+//  Constants
+// ----------------------------------------------------------------------
+const double PREMIUM_DISCOUNT_RATE = 0.05;
+const double PREMIUM_BONUS_DISCOUNT_RATE = 0.02;
+const double VIP_DISCOUNT_RATE = 0.10;
+const double VIP_BONUS_DISCOUNT_RATE = 0.05;
+const double BONUS_DISCOUNT_THRESHOLD = 200.0;
+
+const double SAVE10_DISCOUNT = 10.0;
+const double SAVE10_MIN_SUBTOTAL = 50.0;
+const double SAVE20_DISCOUNT = 20.0;
+const double SAVE20_MIN_SUBTOTAL = 150.0;
+
+const double US_TAX_RATE = 0.07;
+const double CA_TAX_RATE = 0.12;
+const double UK_TAX_RATE = 0.20;
+const double DEFAULT_TAX_RATE = 0.0;
+const double FOOD_TAX_RATE = 0.0;
+const double BOOK_TAX_FACTOR = 0.5;
+
+const double US_BASE_SHIPPING = 5.0;
+const double CA_BASE_SHIPPING = 8.0;
+const double UK_BASE_SHIPPING = 12.0;
+const double DEFAULT_BASE_SHIPPING = 20.0;
+const double HEAVY_WEIGHT_LIMIT_KG = 5.0;
+const double EXTRA_WEIGHT_RATE_PER_KG = 1.5;
+const double EXPRESS_SHIPPING_MULTIPLIER = 1.8;
+const double FREE_SHIPPING_THRESHOLD = 100.0;
+
+// ----------------------------------------------------------------------
 //  Data classes
 // ----------------------------------------------------------------------
 struct Item {
   string name;
-  string category;   // "BOOK", "FOOD", "ELEC", "CLOTH"
-  double price; // price of ONE unit
+  string category;    // "BOOK", "FOOD", "ELEC", "CLOTH"
+  double unit_price;  // price of ONE unit
   int quantity;
-  double weight; // weight in kg of ONE unit
+  double unit_weight; // weight in kg of ONE unit
 };
-
-// enum class CustomerType {REGULAR, PREMIUM, VIP};
 
 class Order {
 public:
-  string customer;    // customer name
-  int customer_type;      // customer type: 0 = regular, 1 = premium, 2 = vip
-  string country; // "US", "CA", "UK" or any other country code
-  bool is_express;   // is_express shipping?
-  string coupon_code;  // "", "SAVE10", "SAVE20" or "FREESHIP"
+  string customer_name; // customer name
+  int customer_type;    // customer type: 0 = regular, 1 = premium, 2 = vip
+  string country;       // "US", "CA", "UK" or any other country code
+  bool is_express;      // express shipping?
+  string coupon_code;   // "", "SAVE10", "SAVE20" or "FREESHIP"
   vector<Item> items;
 
-  Order(string coupon_discount, int t, string ctry, bool e, string cp) {
-    customer = coupon_discount;
-    customer_type = t;
-    country = ctry;
-    is_express = e;
-    coupon_code = cp;
-  }
+  Order(string customer_name, int customer_type, string country,
+        bool is_express, string coupon_code)
+      : customer_name(customer_name), customer_type(customer_type),
+        country(country), is_express(is_express), coupon_code(coupon_code) {}
 
-  void addItem(string n, string cat, double p, int q, double w) {
-    Item it;
-    it.name = n;
-    it.category = cat;
-    it.price = p;
-    it.quantity = q;
-    it.weight = w;
-    items.push_back(it);
+  void addItem(string name, string category, double unit_price, int quantity,
+               double unit_weight) {
+    Item item;
+    item.name = name;
+    item.category = category;
+    item.unit_price = unit_price;
+    item.quantity = quantity;
+    item.unit_weight = unit_weight;
+    items.push_back(item);
   }
 };
 
@@ -60,150 +86,165 @@ public:
 // ----------------------------------------------------------------------
 class OrderProcessor {
 public:
-  double lineTotal(const Item &it) { return it.price * it.quantity; }
+  double lineTotal(const Item &item) { return item.unit_price * item.quantity; }
 
-  double lineWeight(const Item &it) { return it.weight * it.quantity; }
+  double lineWeight(const Item &item) {
+    return item.unit_weight * item.quantity;
+  }
 
   // Shipping cost of an order.
-  double calcShip(string country, double weight, bool is_express, string coupon_code, int customer_type, double amount) {
-    double shipping_tax;
-    if (coupon_code == "FREESHIP" || customer_type == 2 || (!is_express && amount >= 100)) {
-      shipping_tax = 0;
+  double calcShip(string country, double total_weight, bool is_express,
+                  string coupon_code, int customer_type,
+                  double discounted_subtotal) {
+    double shipping_cost;
+    if (coupon_code == "FREESHIP" || customer_type == 2 ||
+        (!is_express &&
+         discounted_subtotal >= FREE_SHIPPING_THRESHOLD)) {
+      shipping_cost = 0;
     } else {
       if (country == "US")
-        shipping_tax = 5.0;
+        shipping_cost = US_BASE_SHIPPING;
       else if (country == "CA")
-        shipping_tax = 8.0;
+        shipping_cost = CA_BASE_SHIPPING;
       else if (country == "UK")
-        shipping_tax = 12.0;
+        shipping_cost = UK_BASE_SHIPPING;
       else
-        shipping_tax = 20.0;
-      if (weight > 5)
-        shipping_tax = shipping_tax + (weight - 5) * 1.5;
+        shipping_cost = DEFAULT_BASE_SHIPPING;
+      if (total_weight > HEAVY_WEIGHT_LIMIT_KG)
+        shipping_cost =
+            shipping_cost + (total_weight - HEAVY_WEIGHT_LIMIT_KG) *
+                                EXTRA_WEIGHT_RATE_PER_KG;
       if (is_express)
-        shipping_tax = shipping_tax * 1.8;
+        shipping_cost = shipping_cost * EXPRESS_SHIPPING_MULTIPLIER;
     }
-    return shipping_tax;
+    return shipping_cost;
   }
 
   // Customer discount based on customer type and order subtotal.
-  double calcCustomerDiscount(const Order &o, double total) {
+  double calcCustomerDiscount(const Order &order, double subtotal) {
     double customer_discount = 0;
-    if (o.customer_type == 0) {
+    if (order.customer_type == 0) {
       customer_discount = 0;
-    } else if (o.customer_type == 1) {
-      customer_discount = total * 0.05;
-      if (total > 200)
-        customer_discount = customer_discount + total * 0.02;
-    } else if (o.customer_type == 2) {
-      customer_discount = total * 0.10;
-      if (total > 200)
-        customer_discount = customer_discount + total * 0.05;
+    } else if (order.customer_type == 1) {
+      customer_discount = subtotal * PREMIUM_DISCOUNT_RATE;
+      if (subtotal > BONUS_DISCOUNT_THRESHOLD)
+        customer_discount =
+            customer_discount + subtotal * PREMIUM_BONUS_DISCOUNT_RATE;
+    } else if (order.customer_type == 2) {
+      customer_discount = subtotal * VIP_DISCOUNT_RATE;
+      if (subtotal > BONUS_DISCOUNT_THRESHOLD)
+        customer_discount =
+            customer_discount + subtotal * VIP_BONUS_DISCOUNT_RATE;
     }
     return customer_discount;
   }
 
   // Coupon discount based on coupon code and minimum subtotal.
-  double calcCouponDiscount(const Order &o, double total) {
+  double calcCouponDiscount(const Order &order, double subtotal) {
     double coupon_discount = 0;
-    if (o.coupon_code == "SAVE10" && total >= 50) {
-      coupon_discount = 10;
-    } else if (o.coupon_code == "SAVE20" && total >= 150) {
-      coupon_discount = 20;
+    if (order.coupon_code == "SAVE10" &&
+        subtotal >= SAVE10_MIN_SUBTOTAL) {
+      coupon_discount = SAVE10_DISCOUNT;
+    } else if (order.coupon_code == "SAVE20" &&
+               subtotal >= SAVE20_MIN_SUBTOTAL) {
+      coupon_discount = SAVE20_DISCOUNT;
     }
     return coupon_discount;
   }
 
   // Taxes (the discounts are shared among the lines proportionally).
-  double calcTax(const Order &o, double total, double customer_discount,
+  double calcTax(const Order &order, double subtotal, double customer_discount,
                  double coupon_discount) {
     double tax = 0;
-    for (size_t i = 0; i < o.items.size(); i++) {
+    for (size_t i = 0; i < order.items.size(); i++) {
       double tax_rate;
-      if (o.country == "US")
-        tax_rate = 0.07;
-      else if (o.country == "CA")
-        tax_rate = 0.12;
-      else if (o.country == "UK")
-        tax_rate = 0.20;
+      if (order.country == "US")
+        tax_rate = US_TAX_RATE;
+      else if (order.country == "CA")
+        tax_rate = CA_TAX_RATE;
+      else if (order.country == "UK")
+        tax_rate = UK_TAX_RATE;
       else
-        tax_rate = 0.0;
-      if (o.items[i].category == "FOOD")
-        tax_rate = 0;
-      else if (o.items[i].category == "BOOK")
-        tax_rate = tax_rate / 2;
-      double line = lineTotal(o.items[i]);
-      double share = 0;
-      if (total > 0)
-        share = (customer_discount + coupon_discount) * line / total;
-      tax += (line - share) * tax_rate;
+        tax_rate = DEFAULT_TAX_RATE;
+      if (order.items[i].category == "FOOD")
+        tax_rate = FOOD_TAX_RATE;
+      else if (order.items[i].category == "BOOK")
+        tax_rate = tax_rate * BOOK_TAX_FACTOR;
+      double line_amount = lineTotal(order.items[i]);
+      double discount_share = 0;
+      if (subtotal > 0)
+        discount_share =
+            (customer_discount + coupon_discount) * line_amount / subtotal;
+      tax += (line_amount - discount_share) * tax_rate;
     }
     return tax;
   }
 
-  void printSeparator(char ch) { cout << string(40, ch) << endl; }
+  void printSeparator(char symbol) { cout << string(40, symbol) << endl; }
 
   void printAmountLine(const string &label, double amount) {
     cout << left << setw(30) << label << right << setw(10) << amount << endl;
   }
 
-  void printInvoice(const Order &o, double total, double customer_discount,
-                    double coupon_discount, double tax, double ship,
-                    double grandtotal) {
+  void printInvoice(const Order &order, double subtotal,
+                    double customer_discount, double coupon_discount,
+                    double tax, double shipping_cost, double grand_total) {
     cout << fixed << setprecision(2);
     printSeparator('=');
-    cout << "INVOICE for " << o.customer;
-    if (o.customer_type == 0)
+    cout << "INVOICE for " << order.customer_name;
+    if (order.customer_type == 0)
       cout << " (REGULAR)" << endl;
-    else if (o.customer_type == 1)
+    else if (order.customer_type == 1)
       cout << " (PREMIUM)" << endl;
-    else if (o.customer_type == 2)
+    else if (order.customer_type == 2)
       cout << " (VIP)" << endl;
-    cout << "Ship to: " << o.country << (o.is_express ? " [EXPRESS]" : "")
-         << endl;
+    cout << "Ship to: " << order.country
+         << (order.is_express ? " [EXPRESS]" : "") << endl;
     printSeparator('-');
-    for (size_t i = 0; i < o.items.size(); i++) {
-      cout << left << setw(14) << o.items[i].name << right << setw(3)
-           << o.items[i].quantity << " x " << setw(8) << o.items[i].price
-           << " = " << setw(9) << lineTotal(o.items[i]) << endl;
+    for (size_t i = 0; i < order.items.size(); i++) {
+      cout << left << setw(14) << order.items[i].name << right << setw(3)
+           << order.items[i].quantity << " x " << setw(8)
+           << order.items[i].unit_price << " = " << setw(9)
+           << lineTotal(order.items[i]) << endl;
     }
     printSeparator('-');
-    printAmountLine("Subtotal:", total);
+    printAmountLine("Subtotal:", subtotal);
     if (customer_discount > 0) {
       printAmountLine("Customer discount:", -customer_discount);
     }
     if (coupon_discount > 0) {
-      printAmountLine("Coupon (" + o.coupon_code + "):", -coupon_discount);
+      printAmountLine("Coupon (" + order.coupon_code + "):", -coupon_discount);
     }
     printAmountLine("Tax:", tax);
-    printAmountLine("Shipping:", ship);
-    printAmountLine("TOTAL:", grandtotal);
+    printAmountLine("Shipping:", shipping_cost);
+    printAmountLine("TOTAL:", grand_total);
     printSeparator('=');
   }
 
   // Processes an order: computes all amounts, prints the invoice and
   // returns the grand total.
-  double processOrder(Order &o) {
-    double total = 0;
-    double weight = 0;
-    for (size_t i = 0; i < o.items.size(); i++) {
-      total += lineTotal(o.items[i]);
-      weight += lineWeight(o.items[i]);
+  double processOrder(Order &order) {
+    double subtotal = 0;
+    double total_weight = 0;
+    for (size_t i = 0; i < order.items.size(); i++) {
+      subtotal += lineTotal(order.items[i]);
+      total_weight += lineWeight(order.items[i]);
     }
 
-    double customer_discount = calcCustomerDiscount(o, total);
-    double coupon_discount = calcCouponDiscount(o, total);
-    double tax = calcTax(o, total, customer_discount, coupon_discount);
+    double customer_discount = calcCustomerDiscount(order, subtotal);
+    double coupon_discount = calcCouponDiscount(order, subtotal);
+    double tax = calcTax(order, subtotal, customer_discount, coupon_discount);
 
-    double subtotal = total - customer_discount - coupon_discount;
-    double ship = calcShip(o.country, weight, o.is_express, o.coupon_code,
-                           o.customer_type, subtotal);
-    double grandtotal = subtotal + tax + ship;
+    double discounted_subtotal = subtotal - customer_discount - coupon_discount;
+    double shipping_cost =
+        calcShip(order.country, total_weight, order.is_express,
+                 order.coupon_code, order.customer_type, discounted_subtotal);
+    double grand_total = discounted_subtotal + tax + shipping_cost;
 
-    printInvoice(o, total, customer_discount, coupon_discount, tax, ship,
-                 grandtotal);
+    printInvoice(order, subtotal, customer_discount, coupon_discount, tax,
+                 shipping_cost, grand_total);
 
-    return grandtotal;
+    return grand_total;
   }
 };
 
